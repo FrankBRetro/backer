@@ -1,0 +1,38 @@
+; Backer is a SpIDE project
+project "Backer"
+version "1.0"
+type c
+forms 1
+kind form
+multitask 1
+init start
+file "MAIN.FRM"
+file "SETFORM.FRM"
+file "RESTORE.FRM"
+file "ABOUT.FRM"
+file "MAIN.C"
+file "SETFORM.C"
+file "RESTORE.C"
+file "SETS.C"
+file "BACKUP.C"
+file "PORT.C"
+menu "File"
+ item "Look into a backup..." click=m_adopt
+ item "What went wrong..." click=m_notes
+ line
+ item "Quit\t^Q" click=m_quit
+menu "Set"
+ item "New...\t^N" click=m_new
+ item "Change...\t^E" click=m_change
+ item "Delete..." click=m_delete
+menu "Backup"
+ item "What has changed\t^B" click=m_backup
+ item "Full\t^F" click=m_full
+ item "All that are due" click=m_due
+ line
+ item "Check it\t^K" click=m_check
+ item "Bring files back...\t^R" click=m_restore
+ item "Stop" click=m_stop
+menu "Window"
+ item "Next\t^W" click=win_menu_next
+ item "Theme..." click=theme_choose
