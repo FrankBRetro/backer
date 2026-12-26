@@ -10,6 +10,8 @@
 #include <share.h>
 #include <table.h>
 #include <toolbar.h>
+#include <work.h>
+#include <sprthrd.h>
 #include <tos.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -65,6 +67,7 @@ typedef struct LIST
 } LIST;
 extern int  (*work_step)(const char *what, long done, long all);       /* called often, with kilobytes; 0: stop */
 extern int  (*work_volume)(const char *name, int number, int wrong);   /* another disk is needed; 0: stop. wrong: the one that is in was not it */
+extern void (*work_shown)(const char *folder);                         /* there is something new in this folder: other programs want to know */
 extern void (*work_note)(const char *what, const char *path);          /* something went wrong with one file, and the work goes on */
 int  backup_run(SET *s, int full);              /* 1: done; 0: why */
 int  backup_list(SET *s, int number, LIST *l);  /* all files as they were then */

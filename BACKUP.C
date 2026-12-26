@@ -14,6 +14,7 @@
 enum { PIECE = 16384, LABEL = 128, ROOM = 32768 };
 int  (*work_step)(const char *what, long done, long all);
 int  (*work_volume)(const char *name, int number, int wrong);
+void (*work_shown)(const char *folder);
 void (*work_note)(const char *what, const char *path);
 static unsigned char *raw, *packed;             /* a piece as it is, and packed */
 static unsigned long crc_table[256];
@@ -942,7 +943,7 @@ int backup_run(SET *s, int full)
         {
             clear_old(s);
         }
-        share_changed(s->to);
+        work_shown(s->to);
     }
     else if (v.volume && !changeable(s->to))    /* half a backup is none */
     {

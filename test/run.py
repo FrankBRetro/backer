@@ -27,6 +27,8 @@ class App(unittest.TestCase):
         return os.path.exists(os.path.join(self.d, n))
 
     def run_(self, script, *args, multi=True, limit=9000, **env):
+        if os.environ.get('EMU_THREADS'):       # the work goes on beside the window: texts come when they come
+            script = script.replace('\nexpect ', '\nuntil ')
         self.put('../s', script)
         e = dict(os.environ, EMU_LONG='1', **{k: str(v) for k, v in env.items()})
         if multi:
@@ -136,7 +138,7 @@ class Tests(App):
         self.rexx(*self.SET, 'NEWSET Sources', 'FOLDER Sources C:\\SRC', 'TO Sources C:\\BACKUP')
         for env in (*self.MODES, {'EMU_COLOURS': 256}):
             self.put('THEME.INF', 'Dune 3\r\n' if 'EMU_COLOURS' in env else 'Atari 0\r\n')
-            self.run_('expect My texts\nkey ^B\nidle 5\nshot a.ppm\nkey ^E\nexpect Leave out\nshot b.ppm\nkey Undo\nkey ^R\nidle\nexpect As of\nshot c.ppm\nkey Undo\nkey ^Q\n', EMU_DATES=1, limit=9000, **env)
+            self.run_('expect My texts\nkey ^B\nidle 400\nshot a.ppm\nkey ^E\nexpect Leave out\nshot b.ppm\nkey Undo\nkey ^R\nidle\nexpect As of\nshot c.ppm\nkey Undo\nkey ^Q\n', EMU_DATES=1, limit=9000, **env)
 
     def test_by_hand(self):                     # a new set in its dialog, a backup, a file back over a newer one
         self.run_('key ^N\nexpect Folders\ntype Work\nclicktext Add...\nidle\nkey Return\nexpect\n'.replace('expect\n', '') + 'key Undo\nidle\nkey ^Q\n')

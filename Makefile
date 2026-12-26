@@ -33,6 +33,7 @@ FLAGS_BACKR030 = -m68030
 
 test: all
 	$(PYTHON) -W ignore test/run.py "$(abspath $(SPASM))" BACKER.PRG
+	EMU_THREADS=200 $(PYTHON) -W ignore test/run.py "$(abspath $(SPASM))" BACKER.PRG
 	EMU_CPU=68030 $(PYTHON) -W ignore test/run.py "$(abspath $(SPASM))" BACKR030.PRG
 
 

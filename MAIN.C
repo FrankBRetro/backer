@@ -5,7 +5,8 @@
 
 int working, percent;
 char last_notes[1000];
-static int stop, notes, quitting;
+static volatile int stop;
+static int notes, quitting;
 static void *held;                              /* a script that waits for the end */
 static struct { SET *s; LIST *l; int full, how, due; char to[PATHLEN + 1]; } job;
 
@@ -99,36 +100,58 @@ void show_sets(void)
 
 /* ---- the work, called back from BACKUP.C ---- */
 
+/* It is done by a thread where there are any (see work.h): so nothing here may use the window but show_step, finished and the question */
+static WORK task;
+static char line[120];                          /* what is worked on, for show_step */
+static thr_mutex line_lock;
+static struct { char text[260]; int ok; long n; } result;
+
 static int step(const char *what, long done, long all)
 {
     static const char *const words[] = { "", "Backing up", "Checking", "Bringing back" };
-    static int calls;
-    char b[120];
     int p = all ? (int)((double)done * 100 / all) : 0, n = strlen(what), much = n > 44;
-    p = p > 100 ? 100 : p;
-    if (p != percent || !(++calls & 3))         /* small files would cost more to tell about than to copy */
+    thr_lock(&line_lock);
+    sprintf(line, "%s: %s%s", all ? words[working] : "Looking", much ? "..." : "", much ? what + n - 44 : what);
+    thr_unlock(&line_lock);
+    return work_report(&task, p > 100 ? 100 : p) && !stop;
+}
+
+static void show_step(WORK *w)
+{
+    char b[120];
+    if (percent != w->percent)
     {
-        if (p != percent)
-        {
-            percent = p;
-            ctl_set(&main_how, percent);
-            ctl_redraw(&main_how);
-        }
-        sprintf(b, "%s: %s%s", all ? words[working] : "Looking", much ? "..." : "", much ? what + n - 44 : what);
-        say(b);
+        percent = w->percent;
+        ctl_set(&main_how, percent);
+        ctl_redraw(&main_how);
     }
-    if (!app_poll())
-    {
-        stop = quitting = 1;
-    }
-    return !stop;
+    thr_lock(&line_lock);
+    strcpy(b, line);
+    thr_unlock(&line_lock);
+    say(b);
+}
+
+static long next_volume(void *question)
+{
+    return app_yes(question);
 }
 
 static int volume(const char *name, int number, int wrong)
 {
     char b[200];
     sprintf(b, "%sPut in disk %d of the backup, for %s, and choose Yes. No stops.", wrong ? "That is not the right one, or it is full. " : "", number, name);
-    return app_yes(b);
+    return (int)work_call(&task, next_volume, b);
+}
+
+static long tell_others(void *folder)
+{
+    share_changed(folder);
+    return 0;
+}
+
+static void new_in(const char *folder)
+{
+    work_call(&task, tell_others, (void *)folder);
 }
 
 static void note(const char *what, const char *path)
@@ -143,21 +166,12 @@ static void note(const char *what, const char *path)
 
 static int running;
 
-static void run(FORM *f, CONTROL *c)
+static long all_of_it(WORK *w)
 {
-    char b[260];
+    char *b = result.text;
     int ok = 0;
     long n = 0;
-    (void)f;
-    (void)c;
-    if (running)
-    {
-        return;
-    }
-    app_every(0, NULL);
-    running = 1;
-    stop = notes = 0;
-    *last_notes = 0;
+    (void)w;
     if (working == 1)
     {
         SET *s = job.s;
@@ -218,10 +232,24 @@ static void run(FORM *f, CONTROL *c)
         {
             strcpy(b, why);
         }
-        restore_close();
     }
+    result.ok = ok;
+    result.n = n;
+    return ok;
+}
+
+static void finished(WORK *w)
+{
+    char *b = result.text;
+    int ok = result.ok, was = working;
+    long n = result.n;
+    quitting |= w->stop;                        /* nobody but the end of the program stops it that way */
     working = 0;
     running = 0;
+    if (was == 3)
+    {
+        restore_close();
+    }
     percent = ok ? 100 : 0;
     ctl_set(&main_how, percent);
     show_sets();
@@ -251,6 +279,22 @@ static void run(FORM *f, CONTROL *c)
     {
         app_quit();
     }
+}
+
+static void run(FORM *f, CONTROL *c)
+{
+    (void)f;
+    (void)c;
+    if (running)
+    {
+        return;
+    }
+    app_every(0, NULL);
+    running = 1;
+    stop = notes = 0;
+    *last_notes = 0;
+    *line = 0;
+    work_start(&task, all_of_it, show_step, finished, NULL);
 }
 
 /* the routine that asked for it ends first */
@@ -541,6 +585,7 @@ void start(void)
     work_step = step;
     work_volume = volume;
     work_note = note;
+    work_shown = new_in;
     sets_load();
     form_show(&frm_main);
     show_sets();
